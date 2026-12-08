@@ -21,8 +21,12 @@ echo
 echo "=== By tree ==="
 for d in rtl/pkg rtl/infra rtl/book rtl/match rtl/risk rtl/ingress rtl/egress rtl/csr rtl/soc tb/common tb/smoke tb/uvm_lite assert model; do
   if [ -d "$d" ]; then
-    n=$(find "$d" -type f \( -name '*.sv' -o -name '*.svh' \) -print0 | xargs -0 wc -l 2>/dev/null | tail -1 | awk '{print $1}')
-    printf "%-40s %8s\n" "$d" "${n:-0}"
+    n=0
+    while IFS= read -r -d '' f; do
+      lines=$(wc -l < "$f")
+      n=$((n + lines))
+    done < <(find "$d" -type f \( -name '*.sv' -o -name '*.svh' \) -print0)
+    printf "%-40s %8d\n" "$d" "$n"
   fi
 done
 echo
