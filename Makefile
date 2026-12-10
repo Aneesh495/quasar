@@ -54,6 +54,7 @@ RTL_DUT   := rtl/book/quasar_book.sv \
 TB_PKG    := tb/common/quasar_tb_pkg.sv
 
 .PHONY: all smoke book fifo uvm scenarios axil loc clean help
+.PHONY: risk book_stress pipe_ctrl token_bucket advanced regression soc64
 
 all: fifo book risk book_stress axil scenarios smoke regression advanced pipe_ctrl token_bucket
 # soc64 test available separately (64b AXIS framing smoke)
