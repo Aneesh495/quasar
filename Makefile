@@ -4,6 +4,7 @@
 #   make smoke          core AXIS smoke (default)
 #   make book           book unit test
 #   make fifo           infra (FIFO/CRC/skid/encoder)
+#   make model-check   standalone C++ golden-book tests (no RTL simulator)
 #   make uvm            UVM-lite + C++ golden scoreboard
 #   make all            smoke + book + fifo
 #   make loc            line counts
@@ -53,18 +54,25 @@ RTL_DUT   := rtl/book/quasar_book.sv \
 
 TB_PKG    := tb/common/quasar_tb_pkg.sv
 
-.PHONY: all smoke book fifo uvm scenarios axil loc clean help
+.PHONY: model-check all smoke book fifo uvm scenarios axil loc clean help
 .PHONY: risk book_stress pipe_ctrl token_bucket advanced regression soc64
 
-all: fifo book risk book_stress axil scenarios smoke regression advanced pipe_ctrl token_bucket
+all: fifo book risk book_stress axil scenarios smoke regression advanced pipe_ctrl token_bucket model-check
 # soc64 test available separately (64b AXIS framing smoke)
 # Usage: make soc64
 
 help:
-	@echo "make smoke | book | fifo | uvm | all | loc | clean"
+	@echo "make smoke | book | fifo | model-check | uvm | all | loc | clean"
 
 $(BUILD):
 	mkdir -p $(BUILD)
+
+# ---- Standalone golden model -------------------------------------------------
+$(BUILD)/quasar_model_check: model/golden_book.cpp model/golden_book.hpp model/quasar_sim.cpp | $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -O2 -Imodel model/golden_book.cpp model/quasar_sim.cpp -o $@
+
+model-check: $(BUILD)/quasar_model_check
+	./$(BUILD)/quasar_model_check
 
 # ---- FIFO / CRC / skid ------------------------------------------------
 fifo: $(BUILD)
