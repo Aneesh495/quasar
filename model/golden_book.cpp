@@ -268,6 +268,7 @@ std::vector<Event> GoldenBook::do_modify(const Cmd& c) {
 
 std::vector<Event> GoldenBook::apply(const Cmd& c) {
     switch (c.opcode) {
+    case NOP:     return {};  // The wire ingress silently drops valid NOPs.
     case NEW:     return do_new(c, false);
     case CANCEL:  return do_cancel(c);
     case MODIFY:  return do_modify(c);
