@@ -268,6 +268,22 @@ static void test_mass_cancel() {
 }
 
 // ---------------------------------------------------------------------------
+static void test_nop_is_silent() {
+    GoldenBook b;
+    b.apply(mk(NEW, 0, 1, ASK, GTC, 5, 20, 1));
+    const auto nop = b.apply(mk(NOP, 0, 2, BID, GTC, 5, 20, 2));
+    expect_eq("nop_silent", nop.size(), 0);
+    expect_eq("nop_keeps_resting_quantity", b.qty_of(1), 5);
+    expect_eq("nop_never_rests", b.exists(2), false);
+    const auto unknown = b.apply(mk(0xff, 0, 2, BID, GTC, 5, 20, 3));
+    expect_eq("unknown_still_rejects", unknown.size(), 1);
+    if (!unknown.empty()) {
+        expect_eq("unknown_event", unknown[0].ev, EV_REJECT);
+        expect_eq("unknown_reject_reason", unknown[0].reject, REJ_OPCODE);
+    }
+}
+
+// ---------------------------------------------------------------------------
 int main() {
     std::printf("Quasar golden-book simulator\n");
     std::printf("=============================\n");
@@ -290,6 +306,7 @@ int main() {
     test_dup_oid();
     test_post_only();
     test_mass_cancel();
+    test_nop_is_silent();
 
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     if (g_fail > 0) {
