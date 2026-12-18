@@ -196,14 +196,14 @@ module quasar_bbo_scan
             if (state == SC_BID_LATCH && lvl_rdata.valid &&
                 slot < IDX_W'(DEPTH_LEVELS)) begin
                 bp[slot] <= lvl_rdata.price;
-                bq[slot] <= lvl_rdata.agg_qty;
+                bq[slot] <= clamp_book_qty(lvl_rdata.agg_qty);
                 bv[slot] <= 1'b1;
             end
 
             if (state == SC_ASK_LATCH && lvl_rdata.valid &&
                 slot < IDX_W'(DEPTH_LEVELS)) begin
                 ap[slot] <= lvl_rdata.price;
-                aq[slot] <= lvl_rdata.agg_qty;
+                aq[slot] <= clamp_book_qty(lvl_rdata.agg_qty);
                 av[slot] <= 1'b1;
             end
 

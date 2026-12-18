@@ -24,6 +24,7 @@ package quasar_pkg;
   localparam int INST_W   = 8;
   localparam int PRICE_W  = 32;
   localparam int QTY_W    = 32;
+  localparam int BOOK_QTY_W = QTY_W + $clog2(MAX_ORDERS);
   localparam int OID_W    = 64;
   localparam int FIRM_W   = 8;
   localparam int SEQ_W    = 32;
@@ -243,7 +244,7 @@ package quasar_pkg;
   typedef struct packed {
     logic                   valid;
     logic [PRICE_W-1:0]     price;
-    logic [QTY_W-1:0]       agg_qty;
+    logic [BOOK_QTY_W-1:0]  agg_qty;
     logic [15:0]            count;
     logic [INST_W-1:0]      inst;
     logic                   side;
@@ -408,6 +409,14 @@ package quasar_pkg;
       prices_cross = (agg_px <= rest_px); // sell lifts the bid
     else
       prices_cross = (agg_px >= rest_px); // buy hits the ask
+  endfunction
+
+  // Depth may exceed a single wire quantity, even though every order fits.
+  function automatic logic [QTY_W-1:0] clamp_book_qty(
+      input logic [BOOK_QTY_W-1:0] qty
+  );
+    localparam logic [QTY_W-1:0] MAX_WIRE_QTY = '1;
+    clamp_book_qty = qty > BOOK_QTY_W'(MAX_WIRE_QTY) ? MAX_WIRE_QTY : qty[QTY_W-1:0];
   endfunction
 
   function automatic logic [QTY_W-1:0] min_qty(
