@@ -132,6 +132,10 @@ price (maker price), regardless of the aggressor's limit.
 | FOK | If total crossing liquidity (`WALK_LIQ`) < `qty`, reject before touching anything |
 | DAY | Treated as GTC in this implementation |
 
+Depth is summed at full book capacity. When a best-price quantity or liquidity
+probe exceeds 32 bits, its response saturates at `0xFFFFFFFF`; per-order
+quantities and the message layout are unchanged.
+
 ### Replace
 1. `LOOKUP_OID` to find live order.
 2. If `found_price == req.price` → `MODIFY qty` (retains time priority).
