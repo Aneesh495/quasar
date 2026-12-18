@@ -164,7 +164,7 @@ module quasar_book
     order_rec_t nei_ord, nei_ord_n;
     level_rec_t nei_lvl, nei_lvl_n;
 
-    logic [QTY_W-1:0] acc_qty, acc_qty_n;
+    logic [BOOK_QTY_W-1:0] acc_qty, acc_qty_n;
     logic [QTY_W-1:0] fill_qty_r, fill_qty_n;
     logic             deplete, deplete_n;
     logic             after_cxl_insert; // unused placeholder for replace
@@ -550,9 +550,9 @@ module quasar_book
                     lvl_wdata.agg_qty = cur_lvl.agg_qty - fill_qty_n;
 
                     if (q.side == SIDE_ASK) begin
-                        bbo_n[q.inst].bid_qty = cur_lvl.agg_qty - fill_qty_n;
+                        bbo_n[q.inst].bid_qty = clamp_book_qty(cur_lvl.agg_qty - fill_qty_n);
                     end else begin
-                        bbo_n[q.inst].ask_qty = cur_lvl.agg_qty - fill_qty_n;
+                        bbo_n[q.inst].ask_qty = clamp_book_qty(cur_lvl.agg_qty - fill_qty_n);
                     end
 
                     rsp_n = fill_bbo_fields(rsp_clear(), q.inst);
@@ -566,9 +566,9 @@ module quasar_book
                     // BBO fields in rsp still old this cycle; ST_RSP uses bbo_n via fill after flop.
                     // Patch qty into the response now:
                     if (q.side == SIDE_ASK)
-                        rsp_n.bbo_bid_qty = cur_lvl.agg_qty - fill_qty_n;
+                        rsp_n.bbo_bid_qty = clamp_book_qty(cur_lvl.agg_qty - fill_qty_n);
                     else
-                        rsp_n.bbo_ask_qty = cur_lvl.agg_qty - fill_qty_n;
+                        rsp_n.bbo_ask_qty = clamp_book_qty(cur_lvl.agg_qty - fill_qty_n);
                     state_n = ST_RSP;
                 end else begin
                     // full fill of resting head — unlink order
@@ -814,15 +814,15 @@ module quasar_book
                     nei_ord_n = '0;
                     // update BBO qty if this is the best level
                     if (q.side == SIDE_BID && bbo[q.inst].bid_lvl == lvl_ptr)
-                        bbo_n[q.inst].bid_qty = cur_lvl.agg_qty;
+                        bbo_n[q.inst].bid_qty = clamp_book_qty(cur_lvl.agg_qty);
                     if (q.side == SIDE_ASK && bbo[q.inst].ask_lvl == lvl_ptr)
-                        bbo_n[q.inst].ask_qty = cur_lvl.agg_qty;
+                        bbo_n[q.inst].ask_qty = clamp_book_qty(cur_lvl.agg_qty);
                     rsp_n = fill_bbo_fields(rsp_clear(), q.inst);
                     rsp_n.ok = 1'b1;
                     if (q.side == SIDE_BID && bbo[q.inst].bid_lvl == lvl_ptr)
-                        rsp_n.bbo_bid_qty = cur_lvl.agg_qty;
+                        rsp_n.bbo_bid_qty = clamp_book_qty(cur_lvl.agg_qty);
                     if (q.side == SIDE_ASK && bbo[q.inst].ask_lvl == lvl_ptr)
-                        rsp_n.bbo_ask_qty = cur_lvl.agg_qty;
+                        rsp_n.bbo_ask_qty = clamp_book_qty(cur_lvl.agg_qty);
                     state_n = ST_RSP;
                 end
             end
@@ -1021,9 +1021,9 @@ module quasar_book
                     // update BBO qty if this level is best
                     if (q.cmd == BOOK_CANCEL) begin
                         if (cur_ord.side == SIDE_BID && bbo[q.inst].bid_lvl == lvl_ptr)
-                            bbo_n[q.inst].bid_qty = cur_lvl.agg_qty;
+                            bbo_n[q.inst].bid_qty = clamp_book_qty(cur_lvl.agg_qty);
                         if (cur_ord.side == SIDE_ASK && bbo[q.inst].ask_lvl == lvl_ptr)
-                            bbo_n[q.inst].ask_qty = cur_lvl.agg_qty;
+                            bbo_n[q.inst].ask_qty = clamp_book_qty(cur_lvl.agg_qty);
                         rsp_n = fill_bbo_fields(rsp_clear(), q.inst);
                         rsp_n.ok = 1'b1;
                         rsp_n.found = 1'b1;
@@ -1034,9 +1034,9 @@ module quasar_book
                     end else begin
                         // match full fill, level still live
                         if (q.side == SIDE_ASK) begin
-                            bbo_n[q.inst].bid_qty = cur_lvl.agg_qty;
+                            bbo_n[q.inst].bid_qty = clamp_book_qty(cur_lvl.agg_qty);
                         end else begin
-                            bbo_n[q.inst].ask_qty = cur_lvl.agg_qty;
+                            bbo_n[q.inst].ask_qty = clamp_book_qty(cur_lvl.agg_qty);
                         end
                         rsp_n = fill_bbo_fields(rsp_clear(), q.inst);
                         rsp_n.ok           = 1'b1;
@@ -1047,9 +1047,9 @@ module quasar_book
                         rsp_n.resting_firm = cur_ord.firm;
                         rsp_n.resting_left = '0;
                         if (q.side == SIDE_ASK)
-                            rsp_n.bbo_bid_qty = cur_lvl.agg_qty;
+                            rsp_n.bbo_bid_qty = clamp_book_qty(cur_lvl.agg_qty);
                         else
-                            rsp_n.bbo_ask_qty = cur_lvl.agg_qty;
+                            rsp_n.bbo_ask_qty = clamp_book_qty(cur_lvl.agg_qty);
                         state_n = ST_RSP;
                     end
                 end
@@ -1138,12 +1138,12 @@ module quasar_book
                          q.side == SIDE_ASK)) begin
                         bbo_n[q.inst].bid_valid = 1'b1;
                         bbo_n[q.inst].bid_px    = lvl_rdata.price;
-                        bbo_n[q.inst].bid_qty   = lvl_rdata.agg_qty;
+                        bbo_n[q.inst].bid_qty   = clamp_book_qty(lvl_rdata.agg_qty);
                         bbo_n[q.inst].bid_lvl   = cur_lvl.next_lvl;
                     end else begin
                         bbo_n[q.inst].ask_valid = 1'b1;
                         bbo_n[q.inst].ask_px    = lvl_rdata.price;
-                        bbo_n[q.inst].ask_qty   = lvl_rdata.agg_qty;
+                        bbo_n[q.inst].ask_qty   = clamp_book_qty(lvl_rdata.agg_qty);
                         bbo_n[q.inst].ask_lvl   = cur_lvl.next_lvl;
                     end
                 end
@@ -1174,21 +1174,21 @@ module quasar_book
                 if (cur_lvl.valid &&
                     prices_cross(q.side, q.price, cur_lvl.price, 1'b1)) begin
                     acc_qty_n = acc_qty + cur_lvl.agg_qty;
-                    if (!is_null(cur_lvl.next_lvl) && acc_qty_n < q.qty) begin
+                    if (!is_null(cur_lvl.next_lvl) && acc_qty_n < BOOK_QTY_W'(q.qty)) begin
                         walk_ptr_n = cur_lvl.next_lvl;
                         lvl_raddr  = p8(cur_lvl.next_lvl);
                         state_n    = ST_WALK_WAIT;
                     end else begin
                         rsp_n = fill_bbo_fields(rsp_clear(), q.inst);
                         rsp_n.ok = 1'b1;
-                        rsp_n.walk_qty = acc_qty_n;
+                        rsp_n.walk_qty = clamp_book_qty(acc_qty_n);
                         rsp_n.would_cross = 1'b1;
                         state_n = ST_RSP;
                     end
                 end else begin
                     rsp_n = fill_bbo_fields(rsp_clear(), q.inst);
                     rsp_n.ok = 1'b1;
-                    rsp_n.walk_qty = acc_qty;
+                    rsp_n.walk_qty = clamp_book_qty(acc_qty);
                     rsp_n.would_cross = (acc_qty != '0);
                     state_n = ST_RSP;
                 end
@@ -1225,10 +1225,10 @@ module quasar_book
 
                     if (cur_ord.side == SIDE_BID &&
                         bbo[q.inst].bid_lvl == cur_ord.level_ptr)
-                        bbo_n[q.inst].bid_qty = lvl_wdata.agg_qty;
+                        bbo_n[q.inst].bid_qty = clamp_book_qty(lvl_wdata.agg_qty);
                     if (cur_ord.side == SIDE_ASK &&
                         bbo[q.inst].ask_lvl == cur_ord.level_ptr)
-                        bbo_n[q.inst].ask_qty = lvl_wdata.agg_qty;
+                        bbo_n[q.inst].ask_qty = clamp_book_qty(lvl_wdata.agg_qty);
 
                     // Increase loses time priority: move to tail if not already
                     if (newq > cur_ord.qty && found_ptr != cur_lvl.tail) begin

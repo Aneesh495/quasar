@@ -1,11 +1,16 @@
 #include "golden_book.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <sstream>
 
 namespace quasar {
 
 GoldenBook::GoldenBook() = default;
+
+static uint32_t clamp_book_qty(uint64_t qty) {
+    return static_cast<uint32_t>(std::min<uint64_t>(qty, std::numeric_limits<uint32_t>::max()));
+}
 
 uint32_t crc32_ieee(const uint8_t* p, size_t n) {
     uint32_t c = 0xFFFFFFFFu;
@@ -24,17 +29,17 @@ Bbo GoldenBook::bbo(uint8_t inst) const {
         auto it = bid_[inst].begin();
         b.bid_valid = true;
         b.bid_px = it->first;
-        uint32_t q = 0;
+        uint64_t q = 0;
         for (const auto& o : it->second) q += o.qty;
-        b.bid_qty = q;
+        b.bid_qty = clamp_book_qty(q);
     }
     if (!ask_[inst].empty()) {
         auto it = ask_[inst].begin();
         b.ask_valid = true;
         b.ask_px = it->first;
-        uint32_t q = 0;
+        uint64_t q = 0;
         for (const auto& o : it->second) q += o.qty;
-        b.ask_qty = q;
+        b.ask_qty = clamp_book_qty(q);
     }
     return b;
 }
@@ -67,7 +72,7 @@ bool GoldenBook::crosses(uint8_t agg_side, uint32_t agg_px, uint8_t inst) const 
 }
 
 uint32_t GoldenBook::walk_liq(uint8_t agg_side, uint32_t agg_px, uint8_t inst) const {
-    uint32_t acc = 0;
+    uint64_t acc = 0;
     if (agg_side == ASK) {
         for (const auto& [px, q] : bid_[inst]) {
             if (agg_px > px) break;
@@ -79,7 +84,7 @@ uint32_t GoldenBook::walk_liq(uint8_t agg_side, uint32_t agg_px, uint8_t inst) c
             for (const auto& o : q) acc += o.qty;
         }
     }
-    return acc;
+    return clamp_book_qty(acc);
 }
 
 Event GoldenBook::mk(uint8_t ev, const Cmd& c, uint32_t qty, uint32_t px, uint8_t rej) const {
