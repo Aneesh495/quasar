@@ -139,6 +139,27 @@ static void test_fok_success() {
 }
 
 // ---------------------------------------------------------------------------
+static void test_large_depth_keeps_fok_and_bbo_correct() {
+    GoldenBook walk;
+    walk.apply(mk(NEW, 0, 1, ASK, GTC, 0xFFFFFFFDu, 19, 100));
+    walk.apply(mk(NEW, 0, 1, ASK, GTC, 4, 20, 101));
+    const auto events = walk.apply(mk(NEW, 0, 2, BID, FOK, 0xFFFFFFFFu, 20, 200));
+    expect_eq("large_fok_two_fills_and_ack", events.size(), 3);
+    if (events.size() == 3) {
+        expect_eq("large_fok_first_fill", events[0].qty, 0xFFFFFFFDu);
+        expect_eq("large_fok_second_fill", events[1].qty, 2);
+        expect_eq("large_fok_ack", events[2].ev, EV_ACK);
+    }
+    expect_eq("large_fok_leaves_partial_level", walk.qty_of(101), 2);
+
+    GoldenBook bbo;
+    bbo.apply(mk(NEW, 0, 1, BID, GTC, 0xFFFFFFFDu, 19, 110));
+    bbo.apply(mk(NEW, 0, 1, BID, GTC, 4, 19, 111));
+    expect_eq("large_depth_bbo_saturates", bbo.bbo(0).bid_qty, 0xFFFFFFFFu);
+    bbo.apply(mk(CANCEL, 0, 1, BID, GTC, 0, 0, 110));
+    expect_eq("large_depth_bbo_recovers_after_cancel", bbo.bbo(0).bid_qty, 4);
+}
+
 static void test_fok_fail() {
     GoldenBook b;
     b.apply(mk(NEW, 0, 1, ASK, GTC, 3, 20, 100));
@@ -295,6 +316,7 @@ int main() {
     test_ioc_discard();
     test_fok_success();
     test_fok_fail();
+    test_large_depth_keeps_fok_and_bbo_correct();
     test_cancel();
     test_modify();
     test_modify_to_zero();
