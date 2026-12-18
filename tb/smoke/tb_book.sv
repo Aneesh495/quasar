@@ -249,6 +249,26 @@ module tb_book;
         do_cmd(R(BOOK_CANCEL, 3, SIDE_ASK, 0, 0, 64'h71), s);
         do_cmd(R(BOOK_CANCEL, 3, SIDE_ASK, 0, 0, 64'h72), s);
 
+        // Crossing depth can exceed the 32-bit response even when each level fits.
+        do_cmd(R(BOOK_INSERT, 3, SIDE_ASK, 10, 32'hFFFFFFFD, 64'h78), s);
+        expect_ok("insert large first level", s, 1'b1);
+        do_cmd(R(BOOK_INSERT, 3, SIDE_ASK, 11, 4, 64'h79), s);
+        expect_ok("insert large second level", s, 1'b1);
+        do_cmd(R(BOOK_WALK_LIQ, 3, SIDE_BID, 11, 32'hFFFFFFFF, 64'h7A), s);
+        expect_eq("wide crossing liquidity saturates", s.walk_qty, 32'hFFFFFFFF);
+        do_cmd(R(BOOK_CANCEL, 3, SIDE_ASK, 0, 0, 64'h78), s);
+        do_cmd(R(BOOK_CANCEL, 3, SIDE_ASK, 0, 0, 64'h79), s);
+
+        // The internal total must still recover after removing depth above the wire cap.
+        do_cmd(R(BOOK_INSERT, 3, SIDE_BID, 10, 32'hFFFFFFFD, 64'h7B), s);
+        do_cmd(R(BOOK_INSERT, 3, SIDE_BID, 10, 4, 64'h7C), s);
+        do_cmd(R(BOOK_PEEK_BBO, 3, SIDE_ASK, 0, 0, 0), s);
+        expect_eq("wide level BBO saturates", s.bbo_bid_qty, 32'hFFFFFFFF);
+        do_cmd(R(BOOK_CANCEL, 3, SIDE_BID, 0, 0, 64'h7B), s);
+        do_cmd(R(BOOK_PEEK_BBO, 3, SIDE_ASK, 0, 0, 0), s);
+        expect_eq("wide level BBO recovers after cancel", s.bbo_bid_qty, 4);
+        do_cmd(R(BOOK_CANCEL, 3, SIDE_BID, 0, 0, 64'h7C), s);
+
         // -----------------------------------------------------------------
         // 12. Hash collisions: oids that xor to the same bucket
         //     hash = xor of 8 bytes.  0x01 and 0x0100 both → 0x01
