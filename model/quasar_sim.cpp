@@ -160,6 +160,28 @@ static void test_large_depth_keeps_fok_and_bbo_correct() {
     expect_eq("large_depth_bbo_recovers_after_cancel", bbo.bbo(0).bid_qty, 4);
 }
 
+static void test_ask_fok_respects_limit_and_fifo() {
+    GoldenBook b;
+    b.apply(mk(NEW, 0, 1, BID, GTC, 2, 103, 1000));
+    b.apply(mk(NEW, 0, 2, BID, GTC, 3, 103, 1001));
+    b.apply(mk(NEW, 0, 3, BID, GTC, 100, 102, 1002));
+    const auto rejected = b.apply(mk(NEW, 0, 4, ASK, FOK, 6, 103, 2000));
+    expect_eq("ask_fok_limit_event_count", rejected.size(), 1);
+    if (rejected.size() == 1)
+        expect_eq("ask_fok_limit_reject", rejected[0].reject, REJ_FOK);
+    expect_eq("ask_fok_limit_no_trade", b.qty_of(1000), 2);
+
+    const auto filled = b.apply(mk(NEW, 0, 4, ASK, FOK, 3, 103, 2001));
+    expect_eq("ask_fok_fill_event_count", filled.size(), 3);
+    if (filled.size() == 3) {
+        expect_eq("ask_fok_fifo_first", filled[0].match_lo, 1000);
+        expect_eq("ask_fok_fifo_second", filled[1].match_lo, 1001);
+        expect_eq("ask_fok_fill_ack", filled[2].ev, EV_ACK);
+    }
+    expect_eq("ask_fok_partial_rest", b.qty_of(1001), 2);
+    expect_eq("ask_fok_below_limit_untouched", b.qty_of(1002), 100);
+}
+
 static void test_fok_fail() {
     GoldenBook b;
     b.apply(mk(NEW, 0, 1, ASK, GTC, 3, 20, 100));
@@ -315,6 +337,7 @@ int main() {
     test_partial_fill();
     test_ioc_discard();
     test_fok_success();
+    test_ask_fok_respects_limit_and_fifo();
     test_fok_fail();
     test_large_depth_keeps_fok_and_bbo_correct();
     test_cancel();

@@ -71,20 +71,22 @@ bool GoldenBook::crosses(uint8_t agg_side, uint32_t agg_px, uint8_t inst) const 
     return agg_px >= ask_[inst].begin()->first;
 }
 
-uint32_t GoldenBook::walk_liq(uint8_t agg_side, uint32_t agg_px, uint8_t inst) const {
+bool GoldenBook::has_liquidity(uint8_t agg_side, uint32_t agg_px, uint8_t inst, uint32_t needed) const {
     uint64_t acc = 0;
     if (agg_side == ASK) {
         for (const auto& [px, q] : bid_[inst]) {
             if (agg_px > px) break;
-            for (const auto& o : q) acc += o.qty;
+            for (const auto& o : q)
+                if ((acc += o.qty) >= needed) return true;
         }
     } else {
         for (const auto& [px, q] : ask_[inst]) {
             if (agg_px < px) break;
-            for (const auto& o : q) acc += o.qty;
+            for (const auto& o : q)
+                if ((acc += o.qty) >= needed) return true;
         }
     }
-    return clamp_book_qty(acc);
+    return false;
 }
 
 Event GoldenBook::mk(uint8_t ev, const Cmd& c, uint32_t qty, uint32_t px, uint8_t rej) const {
@@ -169,7 +171,7 @@ std::vector<Event> GoldenBook::do_new(Cmd c, bool replace) {
         evs.push_back(mk(EV_REJECT, c, c.qty, c.price, REJ_POST_ONLY));
         return evs;
     }
-    if (c.tif == FOK && walk_liq(c.side, c.price, c.inst) < c.qty) {
+    if (c.tif == FOK && !has_liquidity(c.side, c.price, c.inst, c.qty)) {
         evs.push_back(mk(EV_REJECT, c, c.qty, c.price, REJ_FOK));
         return evs;
     }
