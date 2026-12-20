@@ -99,7 +99,7 @@ private:
     int n_levels_ = 0;
 
     bool crosses(uint8_t agg_side, uint32_t agg_px, uint8_t inst) const;
-    uint32_t walk_liq(uint8_t agg_side, uint32_t agg_px, uint8_t inst) const;
+    bool has_liquidity(uint8_t agg_side, uint32_t agg_px, uint8_t inst, uint32_t needed) const;
     Event mk(uint8_t ev, const Cmd& c, uint32_t qty, uint32_t px, uint8_t rej = REJ_NONE) const;
 
     std::vector<Event> do_new(Cmd c, bool replace);
