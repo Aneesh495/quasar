@@ -230,6 +230,25 @@ static void test_replace_price_change() {
 }
 
 // ---------------------------------------------------------------------------
+static void test_invalid_replace_keeps_the_live_order() {
+    for (const auto& attempt : {
+             mk(REPLACE, 0, 1, BID, GTC, 0, 100, 1),
+             mk(REPLACE, 0, 1, BID, GTC, 4, 0, 1),
+         }) {
+        GoldenBook b;
+        b.apply(mk(NEW, 0, 1, BID, GTC, 3, 100, 1));
+        const auto evs = b.apply(attempt);
+        expect_eq("invalid_replace_one_result", evs.size(), 1);
+        if (evs.size() == 1) {
+            expect_eq("invalid_replace_rejects", evs[0].ev, EV_REJECT);
+            expect_eq("invalid_replace_reason", evs[0].reject,
+                      attempt.qty == 0 ? REJ_QTY : REJ_PRICE);
+        }
+        expect_eq("invalid_replace_preserves_quantity", b.qty_of(1), 3);
+        expect_eq("invalid_replace_preserves_price", b.bbo(0).bid_px, 100);
+    }
+}
+
 static void test_stp_cancel_taker() {
     GoldenBook b;
     b.apply(mk(NEW, 0, 1, BID, GTC, 5, 20, 1));
@@ -344,6 +363,7 @@ int main() {
     test_modify();
     test_modify_to_zero();
     test_replace_price_change();
+    test_invalid_replace_keeps_the_live_order();
     test_stp_cancel_taker();
     test_stp_cancel_resting();
     test_price_time_priority();

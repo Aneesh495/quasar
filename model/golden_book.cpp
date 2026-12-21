@@ -280,6 +280,13 @@ std::vector<Event> GoldenBook::apply(const Cmd& c) {
     case CANCEL:  return do_cancel(c);
     case MODIFY:  return do_modify(c);
     case REPLACE: {
+        // Match the RTL risk gate before changing the live order.
+        if (c.inst >= kNumInst)
+            return {mk(EV_REJECT, c, c.qty, c.price, REJ_INSTRUMENT)};
+        if (c.qty == 0)
+            return {mk(EV_REJECT, c, c.qty, c.price, REJ_QTY)};
+        if (c.price == 0)
+            return {mk(EV_REJECT, c, c.qty, c.price, REJ_PRICE)};
         if (!loc_.count(c.oid)) {
             return {mk(EV_REJECT, c, c.qty, c.price, REJ_NOT_FOUND)};
         }
