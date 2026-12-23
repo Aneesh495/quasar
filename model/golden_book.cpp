@@ -274,6 +274,10 @@ std::vector<Event> GoldenBook::do_modify(const Cmd& c) {
 }
 
 std::vector<Event> GoldenBook::apply(const Cmd& c) {
+    // All recognized, non-NOP commands pass the same instrument gate as RTL.
+    // In particular MASS_CXL must never index outside the instrument arrays.
+    if (c.opcode >= NEW && c.opcode <= MASS_CXL && c.inst >= kNumInst)
+        return {mk(EV_REJECT, c, c.qty, c.price, REJ_INSTRUMENT)};
     switch (c.opcode) {
     case NOP:     return {};  // The wire ingress silently drops valid NOPs.
     case NEW:     return do_new(c, false);
