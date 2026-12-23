@@ -330,6 +330,23 @@ static void test_mass_cancel() {
 }
 
 // ---------------------------------------------------------------------------
+static void test_invalid_instrument_preserves_book() {
+    for (auto op : {NEW, CANCEL, REPLACE, MODIFY, STATUS, MASS_CXL}) {
+        GoldenBook b;
+        b.apply(mk(NEW, 0, 1, ASK, GTC, 5, 20, 1));
+        b.apply(mk(NEW, kNumInst - 1, 2, BID, GTC, 4, 30, 2));
+        const auto rejected = b.apply(mk(op, kNumInst, 1, BID, GTC, 2, 20, 1));
+        expect_eq("invalid_inst_count", rejected.size(), 1);
+        if (rejected.size() == 1) {
+            expect_eq("invalid_inst_event", rejected[0].ev, EV_REJECT);
+            expect_eq("invalid_inst_code", rejected[0].reject, REJ_INSTRUMENT);
+        }
+        expect_eq("invalid_inst_first_order", b.qty_of(1), 5);
+        expect_eq("invalid_inst_last_order", b.qty_of(2), 4);
+        expect_eq("invalid_inst_preserves_invariants", b.check_invariants(), true);
+    }
+}
+
 static void test_nop_is_silent() {
     GoldenBook b;
     b.apply(mk(NEW, 0, 1, ASK, GTC, 5, 20, 1));
@@ -371,6 +388,7 @@ int main() {
     test_dup_oid();
     test_post_only();
     test_mass_cancel();
+    test_invalid_instrument_preserves_book();
     test_nop_is_silent();
 
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
